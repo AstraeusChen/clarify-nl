@@ -5,7 +5,7 @@
 > Turn fuzzy natural language into precise, machine-readable specs — with first-class support for Chinese vague terms.
 
 [![test](https://github.com/AstraeusChen/clarify-nl/actions/workflows/test.yml/badge.svg)](https://github.com/AstraeusChen/clarify-nl/actions/workflows/test.yml)
-[![Python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)]()
 
@@ -67,7 +67,7 @@ pip install -e .
 clarify "帮我搞个登录功能，要安全点，尽快"
 ```
 
-零第三方依赖，纯标准库。Python 3.9+ 即可。
+零第三方依赖，纯标准库。Python 3.10+ 即可。
 
 ---
 
@@ -293,7 +293,8 @@ src/clarify_nl/
 └── mcp_server.py   MCP 适配层（stdio，零依赖）
 ```
 
-88 项测试覆盖归一化、抽取、检测、渲染、CLI、批量/检查模式和 MCP 协议。
+88 项测试覆盖归一化、抽取、检测、渲染、CLI、批量/检查模式和 MCP 协议，
+在 Python 3.10~3.13 上跑 CI。
 
 ---
 
