@@ -4,6 +4,7 @@
 
 > Turn fuzzy natural language into precise, machine-readable specs — with first-class support for Chinese vague terms.
 
+[![test](https://github.com/AstraeusChen/clarify-nl/actions/workflows/test.yml/badge.svg)](https://github.com/AstraeusChen/clarify-nl/actions/workflows/test.yml)
 [![Python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)]()
