@@ -12,12 +12,13 @@ import argparse
 import json
 import os
 import platform
+import re
 import sys
 
 from ._version import __version__
 from .assemble import Spec
 from .core import clarify
-from .render import to_json, to_markdown, to_yaml_doc
+from .render import to_json, to_markdown, to_yaml, to_yaml_doc
 
 # ── ANSI 颜色 ─────────────────────────────────────────────────
 class _C:
@@ -180,6 +181,100 @@ def _read_text(args) -> str:
     return ""
 
 
+def _emit(content: str, args) -> int:
+    """统一出口：写文件或打到终端。"""
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as f:
+            f.write(content if content.endswith("\n") else content + "\n")
+        print(f"已写入 {args.out}")
+    else:
+        print(content)
+    return 0
+
+
+def split_items(text: str, mode: str) -> list[str]:
+    """批量模式分条。blank 按空行分段（适合需求文档），line 逐行。"""
+    if mode == "line":
+        return [ln.strip() for ln in text.splitlines() if ln.strip()]
+    blocks = re.split(r"\n\s*\n", text)
+    return [b.strip() for b in blocks if b.strip()]
+
+
+def run_batch(text: str, args) -> int:
+    """批量模式：一份文档里有多条需求时，逐条给出规格。"""
+    items = split_items(text, args.split)
+    if not items:
+        print("批量模式没有读到任何条目。", file=sys.stderr)
+        return 2
+
+    specs = [clarify(item, lang=args.lang) for item in items]
+
+    if args.format == "json":
+        content = json.dumps([s.to_dict() for s in specs],
+                             ensure_ascii=False, indent=2)
+    elif args.format == "yaml":
+        content = to_yaml([s.to_dict() for s in specs]) + "\n"
+    elif args.format == "md":
+        blocks = []
+        for i, s in enumerate(specs, 1):
+            blocks.append(f"## 第 {i} 条\n\n" + to_markdown(s, show_prompt=False))
+        content = f"# 批量结果（{len(specs)} 条）\n\n" + "\n\n---\n\n".join(blocks)
+    else:
+        ranked = sorted(enumerate(specs, 1), key=lambda x: x[1].clarity_score)
+        lines = [f"共 {len(specs)} 条，按清晰度从低到高排列（越靠前越该先澄清）", ""]
+        for idx, s in ranked:
+            head = s.original.strip().replace("\n", " ")
+            if len(head) > 26:
+                head = head[:26] + "…"
+            first = s.open_questions[0]["question"] if s.open_questions else "要素齐全"
+            lines.append(f"{idx:>2}. [{s.clarity_score:>3}/100] {head}")
+            lines.append(f"      {first}")
+        content = "\n".join(lines)
+
+    return _emit(content, args)
+
+
+# 只拦这几类：它们让句子无法执行。missing_* 属于"缺信息"，
+# 在文档里出现很正常，不适合当成 CI 失败条件。
+_BLOCKING_KINDS = {"vague", "comparative", "pronoun", "unquantified"}
+
+
+def run_check(text: str, args) -> int:
+    """检查模式：逐行找模糊表达，发现就返回退出码 1。
+
+    典型用法是在 CI 里检查提交信息或需求文档：
+        git log -1 --pretty=%B | clarify --check
+    """
+    total = 0
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
+            continue
+        spec = clarify(line, lang=args.lang)
+        for q in spec.open_questions:
+            if q["kind"] not in _BLOCKING_KINDS:
+                continue
+            total += 1
+            term = f"『{q['term']}』" if q.get("term") else ""
+            print(f"{lineno}: [{q['dimension']}] {term}{q['question']}")
+            if q.get("suggestion"):
+                print(f"    参考：{q['suggestion']}")
+
+    if total == 0:
+        print("未发现模糊表达。")
+        return 0
+
+    print(f"\n共 {total} 处需要澄清。补上具体数值或对象后重试。", file=sys.stderr)
+    return 1
+
+
+def run_suggest(text: str, args) -> int:
+    """候选词发现：从语料里找出词典还没收录的可疑模糊词。"""
+    from .discover import format_suggestions, suggest_terms
+
+    items = suggest_terms(text, top=args.top, min_count=args.min_count)
+    return _emit(format_suggestions(items, limit=args.top), args)
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="clarify",
@@ -202,6 +297,17 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--no-color", action="store_true", help="关闭彩色输出")
     ap.add_argument("--llm", action="store_true",
                     help="用大模型增强表述（需配置环境变量）")
+    ap.add_argument("--batch", action="store_true",
+                    help="批量模式：把输入拆成多条分别处理")
+    ap.add_argument("--split", default="blank", choices=["blank", "line"],
+                    help="批量分条方式：blank 按空行分段，line 逐行")
+    ap.add_argument("--check", action="store_true",
+                    help="检查模式：发现模糊表达时返回退出码 1（用于 CI）")
+    ap.add_argument("--suggest-terms", action="store_true",
+                    help="候选词发现：列出词典未收录的可疑模糊词")
+    ap.add_argument("--top", type=int, default=20, help="候选词最多显示条数")
+    ap.add_argument("--min-count", type=int, default=1,
+                    help="候选词最少出现次数")
     ap.add_argument("-v", "--version", action="version",
                     version=f"clarify-nl {__version__}")
     return ap
@@ -219,6 +325,13 @@ def main(argv: list[str] | None = None) -> int:
         print("没有输入。用法：clarify \"你的需求\" 或 echo \"...\" | clarify",
               file=sys.stderr)
         return 2
+
+    if args.suggest_terms:
+        return run_suggest(text, args)
+    if args.check:
+        return run_check(text, args)
+    if args.batch:
+        return run_batch(text, args)
 
     spec = clarify(text, lang=args.lang)
 

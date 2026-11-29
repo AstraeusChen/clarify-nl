@@ -90,6 +90,15 @@ clarify -f 需求.txt --format md -o 规格.md
 
 # 管道
 echo "把首页做得好看点" | clarify
+
+# 批量：一份需求文档里多条需求，一次全处理
+clarify -f examples/requirements-sample.md --batch
+
+# 检查模式：发现模糊表达就返回退出码 1，可以直接挂到 CI 上
+git log -1 --pretty=%B | clarify --check
+
+# 候选词发现：从语料里找出词典还没收录的可疑模糊词
+clarify -f 需求文档.md --suggest-terms
 ```
 
 ### 2. Python 库
@@ -227,7 +236,25 @@ VAGUE_TERMS = {
 "能用就行": ("质量", "『能用』的合格线是什么？", "如 主流程可跑通，不要求异常处理"),
 ```
 
-目前收录：模糊词 69 条、动作动词 99 条、领域关键词 110 个（5 类）、时间正则 15 条。
+**不知道补什么？让工具从语料里找：**
+
+```bash
+clarify -f 你的需求文档.md --suggest-terms
+```
+
+它会扫出「要 X 一点」「比较 X」「X 些」这类句式里、词典还没收录的词，
+带上出现次数和上下文，你只需要判断哪些值得收录：
+
+```text
+发现 3 个候选词（词典未收录，按出现次数排序）：
+
+1. 扁平  ×2
+   上下文：…图标要扁平些，整体风格要扁平些…
+2. 圆润  ×1
+   上下文：…边框要圆润点…
+```
+
+目前收录：模糊词 83 条、动作动词 106 条、领域关键词 110 个（5 类）、时间正则 15 条。
 
 **欢迎 PR 补充你所在行业的模糊词。** 这是最容易贡献、也最有价值的部分。
 
@@ -261,11 +288,12 @@ src/clarify_nl/
 ├── assemble.py     组装 spec / refined / prompt
 ├── render.py       JSON / YAML / Markdown 渲染
 ├── cli.py          命令行
+├── discover.py     候选模糊词发现
 ├── llm.py          可选 LLM 增强
 └── mcp_server.py   MCP 适配层（stdio，零依赖）
 ```
 
-70 项测试覆盖归一化、抽取、检测、渲染、CLI 与 MCP 协议。
+88 项测试覆盖归一化、抽取、检测、渲染、CLI、批量/检查模式和 MCP 协议。
 
 ---
 
