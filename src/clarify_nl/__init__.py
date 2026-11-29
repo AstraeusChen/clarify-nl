@@ -3,6 +3,7 @@
 
 from ._version import __version__, __author__
 from .assemble import Spec
-from .core import clarify, clarify_dict
+from .core import clarify, clarify_dict, detect_lang
 
-__all__ = ["clarify", "clarify_dict", "Spec", "__version__", "__author__"]
+__all__ = ["clarify", "clarify_dict", "detect_lang", "Spec",
+           "__version__", "__author__"]

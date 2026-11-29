@@ -50,9 +50,9 @@ _TOOL_CLARIFY = {
             },
             "lang": {
                 "type": "string",
-                "enum": ["zh", "en"],
-                "default": "zh",
-                "description": "输出语言",
+                "enum": ["auto", "zh", "en"],
+                "default": "auto",
+                "description": "输出语言，auto 按输入内容判断",
             },
             "format": {
                 "type": "string",
@@ -75,7 +75,7 @@ _TOOL_PROMPT = {
         "type": "object",
         "properties": {
             "text": {"type": "string", "description": "用户原始的自然语言表述"},
-            "lang": {"type": "string", "enum": ["zh", "en"], "default": "zh"},
+            "lang": {"type": "string", "enum": ["auto", "zh", "en"], "default": "auto"},
         },
         "required": ["text"],
     },
@@ -93,11 +93,11 @@ def _text_result(text: str, is_error: bool = False) -> dict:
 
 def _call_tool(name: str, arguments: dict) -> dict:
     text = (arguments or {}).get("text", "")
-    lang = (arguments or {}).get("lang") or "zh"
+    lang = (arguments or {}).get("lang") or "auto"
     if not isinstance(text, str) or not text.strip():
         return _text_result("错误：text 不能为空。", is_error=True)
-    if lang not in ("zh", "en"):
-        lang = "zh"
+    if lang not in ("auto", "zh", "en"):
+        lang = "auto"
 
     spec = clarify(text, lang=lang)
 

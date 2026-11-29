@@ -39,6 +39,26 @@ _DEFAULT_ACCEPTANCE = {
 }
 
 
+_DEFAULT_ACCEPTANCE_EN = {
+    "software": ["Main flow works end to end",
+                 "Invalid input gets a clear message instead of a crash",
+                 "Critical paths have at least one verification"],
+    "data": ["Results are reproducible",
+             "Field definitions and scope are explicit",
+             "Outlier handling is documented"],
+    "writing": ["Structure is complete",
+                "Facts and figures are sourced",
+                "Terminology is consistent"],
+    "study": ["All requirements are covered",
+              "Key steps are derived, not asserted",
+              "Conclusion is explicit"],
+    "ops": ["Change is reversible",
+            "Before/after state is verifiable",
+            "Failure handling is defined"],
+    "general": ["Result is verifiable", "Edge cases are documented"],
+}
+
+
 @dataclass
 class Spec:
     """结构化规格。字段顺序即输出顺序，便于人工 diff。"""
@@ -98,27 +118,66 @@ class Spec:
         return max(0, min(100, score))
 
 
+def _goal(action: str | None, obj: str | None, fallback: str) -> str:
+    """拼接「动作 + 对象」。
+
+    中文直接连（实现登录功能），英文要空格（implement login）。
+    早期版本统一用空字符串拼接，结果出现 "implementthe homepage"。
+    """
+    action = action or ""
+    obj = obj or ""
+    if not action:
+        return obj or fallback
+    if not obj:
+        return action
+    if action.isascii() and obj[:1].isascii():
+        return action + " " + obj
+    return action + obj
+
+
 def _bullets(items: list[str], empty: str = "（未指定）") -> str:
     if not items:
         return empty
     return "\n".join(f"- {x}" for x in items)
 
 
-def _numbered(items: list[dict], empty: str = "（无）") -> str:
+def _numbered(items: list[dict], empty: str = "（无）",
+              ref_prefix: str = "参考量纲：") -> str:
     if not items:
         return empty
     lines = []
     for i, q in enumerate(items, 1):
         line = f"{i}. {q['question']}"
         if q.get("suggestion"):
-            line += f"\n   参考量纲：{q['suggestion']}"
+            line += f"\n   {ref_prefix}{q['suggestion']}"
         lines.append(line)
     return "\n".join(lines)
 
 
-def build_assumptions(ext: Extracted) -> list[str]:
+_DOMAIN_HINTS_EN = {
+    "software": "Reuse the existing stack and code style",
+    "data": "Use the existing dataset; no additional collection",
+    "writing": "Match the tone of existing material",
+    "study": "Follow the given course requirements and format",
+    "ops": "Operate within the current environment; no new infrastructure",
+    "general": "Follow convention; prefer the smallest change on disagreement",
+}
+
+
+def build_assumptions(ext: Extracted, lang: str = "zh") -> list[str]:
     """只针对"确实缺失"的要素给假设，不凭空补充业务判断。"""
     out: list[str] = []
+    if lang == "en":
+        if not ext.deliverables:
+            out.append("Deliverables unspecified; defaulting to runnable output + brief usage notes")
+        if not ext.acceptance:
+            out.append("Acceptance criteria unspecified; using the defaults below")
+        if not ext.times:
+            out.append("No deadline given; assuming no hard cutoff")
+        if ext.domain in _DOMAIN_HINTS_EN:
+            out.append(_DOMAIN_HINTS_EN[ext.domain])
+        return out
+
     if not ext.deliverables:
         out.append("交付物未指定，默认交付：可直接运行的产物 + 简明使用说明")
     if not ext.acceptance:
@@ -136,8 +195,7 @@ def build_refined(spec: Spec, lang: str = "zh", include_questions: bool = True) 
     include_questions=True 时带上待确认清单，这份可以直接复制给别人。
     False 用于报告正文，避免和报告里的独立小节重复。
     """
-    goal_parts = [x for x in (spec.action, spec.obj) if x]
-    goal = "".join(goal_parts) if goal_parts else (spec.cleaned or spec.original)
+    goal = _goal(spec.action, spec.obj, spec.cleaned or spec.original)
 
     if lang == "en":
         lines = [f"Goal: {goal}."]
@@ -153,7 +211,8 @@ def build_refined(spec: Spec, lang: str = "zh", include_questions: bool = True) 
             lines.append("\nDeliverables:\n" + _bullets(spec.deliverables))
         lines.append("\nAcceptance criteria:\n" + _bullets(spec.acceptance))
         if include_questions and spec.open_questions:
-            lines.append("\nOpen questions:\n" + _numbered(spec.open_questions))
+            lines.append("\nOpen questions:\n"
+                         + _numbered(spec.open_questions, "None.", "Reference: "))
         return "\n".join(lines)
 
     lines = [f"目标：{goal}。"]
@@ -181,8 +240,7 @@ def build_prompt(spec: Spec, lang: str = "zh") -> str:
     重点是"把缺失显式化"：告诉模型哪些是已定、哪些是假设、哪些必须先问，
     这样模型不用猜，也不会自作主张。
     """
-    goal_parts = [x for x in (spec.action, spec.obj) if x]
-    goal = "".join(goal_parts) if goal_parts else (spec.cleaned or spec.original)
+    goal = _goal(spec.action, spec.obj, spec.cleaned or spec.original)
 
     if lang == "en":
         parts = [
@@ -208,7 +266,7 @@ def build_prompt(spec: Spec, lang: str = "zh") -> str:
             _bullets(spec.assumptions, "None."),
             "",
             "# Must ask before proceeding",
-            _numbered(spec.open_questions, "None."),
+            _numbered(spec.open_questions, "None.", "Reference: "),
             "",
             "# Rules",
             "- Do not silently guess. If an item above is unresolved and affects the outcome, ask first.",
@@ -254,7 +312,8 @@ def assemble(norm: Normalized, ext: Extracted, issues: list[Issue], lang: str = 
     """汇总为最终 Spec。"""
     acceptance = list(ext.acceptance)
     if not acceptance:
-        acceptance = list(_DEFAULT_ACCEPTANCE.get(ext.domain, _DEFAULT_ACCEPTANCE["general"]))
+        table = _DEFAULT_ACCEPTANCE_EN if lang == "en" else _DEFAULT_ACCEPTANCE
+        acceptance = list(table.get(ext.domain, table["general"]))
 
     spec = Spec(
         original=norm.original,
@@ -269,7 +328,7 @@ def assemble(norm: Normalized, ext: Extracted, issues: list[Issue], lang: str = 
         quantities=list(ext.quantities),
         deliverables=list(ext.deliverables),
         acceptance=acceptance,
-        assumptions=build_assumptions(ext),
+        assumptions=build_assumptions(ext, lang=lang),
         open_questions=[it.to_dict() for it in issues],
     )
     spec.refined = build_refined(spec, lang=lang, include_questions=True)

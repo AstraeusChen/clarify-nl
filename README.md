@@ -102,7 +102,12 @@ print(spec.obj)                  # 登录功能
 print(spec.refined)              # 专业表述
 print(spec.prompt)               # 给 AI 的提示词
 print(spec.open_questions[0])    # {'kind': 'vague', 'term': '安全', ...}
+
+# 语言默认自动判断；也可强制
+clarify("make the homepage nicer", lang="en")
 ```
+
+
 
 ### 3. MCP Server（给 AI 客户端用）
 
@@ -221,7 +226,7 @@ VAGUE_TERMS = {
 "能用就行": ("质量", "『能用』的合格线是什么？", "如 主流程可跑通，不要求异常处理"),
 ```
 
-目前收录：模糊词 80+、动作动词 90+、领域关键词 5 类、时间正则 12 条。
+目前收录：模糊词 69 条、动作动词 99 条、领域关键词 110 个（5 类）、时间正则 15 条。
 
 **欢迎 PR 补充你所在行业的模糊词。** 这是最容易贡献、也最有价值的部分。
 
@@ -259,7 +264,7 @@ src/clarify_nl/
 └── mcp_server.py   MCP 适配层（stdio，零依赖）
 ```
 
-64 项测试覆盖归一化、抽取、检测、渲染、CLI 与 MCP 协议。
+70 项测试覆盖归一化、抽取、检测、渲染、CLI 与 MCP 协议。
 
 ---
 

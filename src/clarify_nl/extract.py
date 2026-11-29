@@ -39,6 +39,13 @@ _OBJ_TRIM = " 个的了着过把将给对"
 # 把字句里常见的前置限定词，剥掉后才是真正的作用对象
 _DET_PREFIXES = ("这个", "这批", "这些", "那些", "那个", "本次", "该", "此", "所有")
 
+# 英文对象边界：连词和比较级/形容词之后就不是宾语了
+_EN_BOUNDARY = (
+    " and ", " but ", " then ", " so ", " because ", " while ", " instead of ",
+    " nicer", " faster", " better", " cleaner", " simpler", " smaller",
+    " bigger", " slower", " cheaper", " smarter",
+)
+
 _DOMAIN_ORDER = ["software", "data", "writing", "study", "ops", "general"]
 
 
@@ -134,11 +141,19 @@ def extract_object(text: str, start: int) -> str | None:
     """从动作词之后截取对象短语。
 
     规则：一直取到标点为止，最多 30 字；剥掉首尾虚词和量词。
-    这不是句法分析，只是"把最可能的名词短语捞出来"，够用即可。
+    英文没有标点断句，额外用连词和形容词截断
+    （"make the homepage nicer and faster" 的对象是 "the homepage"）。
     """
     if start < 0:
         return None
     rest = text[start:]
+
+    if rest[:1].isascii():
+        low = rest.lower()
+        cuts = [low.find(w) for w in _EN_BOUNDARY if low.find(w) >= 0]
+        if cuts:
+            rest = rest[:min(cuts)]
+
     buf = []
     for ch in rest:
         if ch in _OBJ_STOP:

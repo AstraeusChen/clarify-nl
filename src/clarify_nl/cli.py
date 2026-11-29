@@ -195,8 +195,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--only", default="all",
                     choices=["all", "refined", "prompt", "spec"],
                     help="只输出某一部分")
-    ap.add_argument("--lang", default="zh", choices=["zh", "en"],
-                    help="输出语言")
+    ap.add_argument("--lang", default="auto", choices=["auto", "zh", "en"],
+                    help="输出语言，auto 按输入内容判断")
     ap.add_argument("--encoding", default="utf-8", help="读取文件的编码")
     ap.add_argument("--explain", action="store_true", help="显示检测依据与优先级")
     ap.add_argument("--no-color", action="store_true", help="关闭彩色输出")

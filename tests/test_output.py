@@ -40,6 +40,23 @@ def test_english_output():
     assert spec.meta["lang"] == "en"
 
 
+def test_auto_detect_language():
+    assert clarify("帮我写个函数").meta["lang"] == "zh"
+    assert clarify("make the homepage nicer").meta["lang"] == "en"
+
+
+def test_english_goal_has_space():
+    """英文动作与对象拼接必须有空格，不能出现 implementthe。"""
+    spec = clarify("implement login endpoint")
+    assert "implement login" in spec.refined
+    assert "implementthe" not in spec.refined
+
+
+def test_english_object_stops_at_adjective():
+    spec = clarify("make the homepage nicer and faster")
+    assert spec.obj == "the homepage"
+
+
 def test_assumptions_when_missing():
     spec = clarify(SAMPLE)
     assert spec.assumptions
