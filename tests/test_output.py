@@ -20,9 +20,17 @@ def test_refined_has_structure():
 def test_prompt_is_executable_spec():
     spec = clarify(SAMPLE)
     assert "# 任务" in spec.prompt
+    assert "# 期限" in spec.prompt
     assert "# 验收标准" in spec.prompt
     assert "# 执行规则" in spec.prompt
     assert "不要静默猜测" in spec.prompt
+
+
+def test_prompt_carries_deadline():
+    """期限是执行的关键输入，不能只留在 refined 里。"""
+    spec = clarify("明天18点前完成登录接口，必须用JWT")
+    assert "明天18点前" in spec.prompt
+    assert "明天18点前" in spec.refined
 
 
 def test_english_output():
